@@ -49,6 +49,8 @@
   color: var(--color-text-muted);
 }
 
+@include m.mobile { .statStrip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; } .statCard { min-width: 0; padding: v.$space-3; } }
+
 // --- Barre de contrôles / filtres ---
 .controls {
   display: flex;
@@ -84,6 +86,10 @@
     width: 100%;
   }
 }
+
+.searchGroup { display: flex; flex-direction: column; gap: v.$space-1; min-width: min(100%, 300px); flex: 1 1 260px; }
+.searchInput { min-height: 40px; padding: v.$space-2 v.$space-3; border: 1px solid var(--color-border-strong); border-radius: v.$radius-sm; background: var(--color-input-bg); color: var(--color-text-strong); font-size: v.$font-size-sm; }
+.searchInput:focus-visible { outline: none; border-color: v.$color-orange-500; box-shadow: 0 0 0 3px rgba(255,106,44,.15); }
 
 .controlLabel {
   font-size: v.$font-size-xs;
@@ -181,12 +187,18 @@
   border-radius: v.$radius-pill;
 }
 
-// --- Table (desktop) / cartes empilées (mobile) ---
-// Technique classique de tableau responsive : on garde un vrai <table> pour
-// la sémantique et l'accessibilité, et on le restyle en liste de cartes en
-// dessous du breakpoint mobile via data-label + pseudo-élément.
+// --- Table, desktop et mobile ---
+// Un vrai <table> à toutes les tailles d'écran : sur mobile, il devient
+// scrollable horizontalement (voir .tableScroll) plutôt que d'être
+// transformé en cartes empilées verticalement.
+.tableScroll {
+  overflow-x: auto;
+  @include m.scrollbar-thin;
+}
+
 .table {
   width: 100%;
+  min-width: 640px; // force le scroll horizontal plutôt que d'écraser les colonnes sur mobile
   border-collapse: collapse;
 
   th {
@@ -197,6 +209,7 @@
     color: var(--color-text-muted);
     padding: v.$space-3 v.$space-4;
     border-bottom: 1px solid var(--color-border);
+    white-space: nowrap;
   }
 
   td {
@@ -204,6 +217,7 @@
     font-size: v.$font-size-sm;
     color: var(--color-text-strong);
     border-bottom: 1px solid var(--color-border);
+    white-space: nowrap;
   }
 
   tbody tr:hover {
@@ -214,45 +228,12 @@
   }
 
   @include m.mobile {
-    display: block;
+    min-width: 560px;
 
-    thead {
-      display: none;
-    }
-
-    tbody,
-    tr {
-      display: block;
-      width: 100%;
-    }
-
-    tr {
-      padding: v.$space-3 v.$space-4;
-      border-bottom: 1px solid var(--color-border);
-    }
-
+    th,
     td {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: v.$space-3;
-      padding: v.$space-2 0;
-      border-bottom: none;
-      text-align: right;
-
-      &::before {
-        content: attr(data-label);
-        font-size: v.$font-size-xs;
-        font-weight: 700;
-        color: var(--color-text-muted);
-        text-align: left;
-        flex-shrink: 0;
-      }
-
-      &:empty,
-      &[data-label='']::before {
-        content: '';
-      }
+      padding: v.$space-2 v.$space-3;
+      font-size: v.$font-size-xs;
     }
   }
 }
@@ -266,6 +247,8 @@
   padding: 2px v.$space-2;
   border-radius: v.$radius-pill;
 }
+
+.table small { color: var(--color-text-muted); font-size: v.$font-size-xs; line-height: 1.35; }
 
 .actionsCell {
   display: flex;
@@ -293,9 +276,9 @@
     border-color v.$transition-fast;
 
   &:hover {
-    background: rgba(255, 106, 44, 0.1);
-    color: v.$color-orange-600;
-    border-color: v.$color-orange-500;
+    background: rgba(38, 38, 106, 0.12);
+    color: var(--color-action-edit);
+    border-color: var(--color-action-edit);
   }
   &:active {
     transform: scale(0.94);
@@ -317,7 +300,8 @@
   transition: background v.$transition-fast, transform v.$transition-fast;
 
   &:hover:not(:disabled) {
-    background: rgba(232, 57, 74, 0.16);
+    background: v.$color-danger;
+    color: v.$color-white;
   }
   &:active:not(:disabled) {
     transform: scale(0.94);
@@ -371,4 +355,44 @@
   font-size: v.$font-size-sm;
   color: var(--color-text-muted);
   margin: 0;
+}
+
+// Tableau de bord : statistiques lisibles, filtres alignés, table contenue.
+.dashboard, .groups, .group { min-width: 0; }
+.dashboard { gap: 24px; }
+.statStrip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; gap: 16px; }
+.statCard { min-width: 0; padding: 24px; position: relative; overflow: hidden; border-color: var(--color-border); }
+.statCard::before { content: ''; position: absolute; left: 0; top: 24px; bottom: 24px; width: 3px; background: v.$color-orange-500; border-radius: 0 4px 4px 0; }
+.statCard:nth-child(2)::before { background: v.$color-success; }
+.statCard:nth-child(3)::before { background: #a7a0df; }
+.statValue { font-size: 34px; font-weight: 800; letter-spacing: -.04em; }
+.statLabel { font-size: 13px; margin-top: 4px; }
+.controls { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(140px, 1fr); align-items: end; padding: 20px; border-color: var(--color-border); gap: 20px; }
+.filters { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.controlGroup, .searchGroup { min-width: 0; }
+.controlLabel { font-size: 10px; letter-spacing: .08em; margin-bottom: 4px; }
+.searchInput, .select { width: 100%; min-height: 44px; font-size: 14px; }
+.group { border-color: var(--color-border); }
+.groupHeader { padding: 20px 24px; }
+.groupTitle { font-size: 18px; font-weight: 750; }
+.breakdowns { flex-direction: row; flex-wrap: wrap; gap: 8px 20px; }
+.tableScroll { max-width: 100%; overscroll-behavior-x: contain; }
+.table { min-width: 800px; }
+.table th { padding: 14px 20px; font-size: 10px; letter-spacing: .08em; background: var(--color-surface-muted); }
+.table td { padding: 16px 20px; font-size: 13px; }
+.table td:first-child { font-weight: 650; }
+.table tbody tr:nth-child(even) { background: var(--color-surface-muted); }
+.table tbody tr:hover { background: var(--color-hover); }
+.categoryTag { padding: 5px 10px; font-size: 11px; }
+.editButton, .deleteButton { width: 40px; height: 40px; flex-shrink: 0; border-radius: 10px; }
+@include m.mobile {
+  .statStrip { gap: 8px; }
+  .statCard { padding: 16px 12px; }
+  .statValue { font-size: 26px; }
+  .statLabel { font-size: 11px; }
+  .controls { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 14px; }
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
+  .searchInput, .select { font-size: 16px; }
+  .groupHeader { padding: 16px; }
+  .table { min-width: 800px; }
 }

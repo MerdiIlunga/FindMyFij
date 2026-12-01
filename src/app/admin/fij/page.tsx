@@ -35,8 +35,11 @@ export default async function AdminFijPage() {
       </header>
 
       <main className={styles.content}>
+        <div className={styles.pageIntro}><p className={styles.eyebrow}>ESPACE ADMINISTRATION</p><h1>Faites grandir le réseau.</h1><p>Retrouvez vos FIJ et gardez les informations de la carte à jour.</p></div>
         <FijAdminDashboard fijList={fijList} />
       </main>
+
+      <footer className={styles.adminFooter}><Link href="/admin/register" aria-label="Ajouter un compte administrateur">©</Link></footer>
 
       <Link href="/admin/fij/new" className={styles.mobileFab} aria-label="Ajouter une FIJ">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden>

@@ -7,11 +7,13 @@
   align-items: center;
   gap: v.$space-3;
   width: 100%;
-  padding: v.$space-3;
-  border-radius: v.$radius-md;
+  padding: 16px 12px;
+  border-radius: v.$radius-sm;
   text-align: left;
   transition: background v.$transition-fast, border-color v.$transition-fast;
-  border: 1px solid transparent;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  border-bottom-color: var(--color-border);
 
   &:hover {
     background: var(--color-hover);
@@ -21,6 +23,8 @@
     background: var(--color-selected);
     border-color: v.$color-orange-500;
   }
+
+  &:focus-visible { outline: none; border-color: v.$color-orange-500; box-shadow: 0 0 0 3px rgba(255,106,44,.15); }
 }
 
 .dot {
@@ -36,17 +40,20 @@
 }
 
 .name {
-  font-weight: 600;
+  font-weight: 700;
   font-size: v.$font-size-sm;
   color: var(--color-text-strong);
   @include m.truncate;
 }
 
 .city {
+  margin-top: 5px;
   font-size: v.$font-size-xs;
   color: var(--color-text-muted);
   @include m.truncate;
 }
+.closed { color: v.$color-danger; font-weight: 700; }
+.statusNote { color: var(--color-text-muted); font-size: v.$font-size-xs; @include m.truncate; }
 
 .distance {
   flex-shrink: 0;

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { geocodeAddress } from '@/lib/geocoding/nominatim';
+import { geocodeAddress } from '@/lib/geocoding/locationiq';
 
 /**
  * POST /api/geocoding

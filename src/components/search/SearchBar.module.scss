@@ -9,11 +9,12 @@
   display: flex;
   align-items: center;
   gap: v.$space-2;
-  border-radius: v.$radius-pill;
+  border-radius: 12px;
   padding: v.$space-3 v.$space-4;
-  border: 1px solid transparent;
+  border: 1px solid var(--color-border-strong);
   transition: border-color v.$transition-fast, box-shadow v.$transition-fast;
   @include m.floating-surface;
+  box-shadow: var(--shadow-sm);
 
   &:focus-within {
     border-color: v.$color-orange-500;
@@ -132,4 +133,28 @@
   font-size: v.$font-size-sm;
   color: var(--color-text-muted);
   text-align: center;
+}
+
+.nearestBox { margin-top: v.$space-3; padding: v.$space-3; border: 1px solid var(--color-border); border-radius: v.$radius-md; background: var(--color-surface-muted); }
+.nearestLabel { display: block; color: var(--color-text-strong); font-size: v.$font-size-sm; font-weight: 800; }
+.nearestHint { margin: 2px 0 v.$space-2; color: var(--color-text-muted); font-size: v.$font-size-xs; }
+.nearestRow { display: flex; gap: v.$space-2; }
+.nearestInput { min-width: 0; flex: 1; padding: v.$space-2; border: 1px solid var(--color-border-strong); border-radius: v.$radius-sm; background: var(--color-input-bg); color: var(--color-text-strong); }
+.nearestInput:focus-visible { outline: none; border-color: v.$color-orange-500; box-shadow: 0 0 0 3px rgba(255,106,44,.15); }
+.nearestButton { @include m.button-reset; padding: v.$space-2 v.$space-3; border-radius: v.$radius-sm; background: v.$color-orange-500; color: v.$color-white; font-size: v.$font-size-xs; font-weight: 800; }
+.nearestButton:hover:not(:disabled) { background: v.$color-orange-600; }
+.nearestButton:disabled { opacity: .55; cursor: not-allowed; }
+.nearestError { margin: v.$space-2 0 0; color: v.$color-danger; font-size: v.$font-size-xs; }
+
+.nearestBox { border-left: 3px solid v.$color-orange-500; padding: 16px; }
+.nearestLabel { font-weight: 700; line-height: 1.45; }
+.nearestHint { line-height: 1.5; margin: 5px 0 12px; }
+.nearestInput { min-height: 42px; font-size: 16px; }
+
+@include m.mobile {
+  .nearestBox { margin-top: v.$space-2; padding: v.$space-2; border-radius: v.$radius-sm; }
+  .nearestLabel { font-size: v.$font-size-xs; line-height: 1.25; }
+  .nearestHint { display: none; }
+  .nearestInput { min-height: 34px; padding: 6px v.$space-2; font-size: v.$font-size-sm; }
+  .nearestButton { padding: 6px v.$space-2; }
 }

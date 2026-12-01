@@ -1,10 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import { FIJ_CATEGORIES, type Fij, type FijInput } from '@/types/fij';
+import dynamic from 'next/dynamic';
+import { FIJ_CATEGORIES, type Fij, type FijInput, type FijStatus } from '@/types/fij';
 import { CANADIAN_PROVINCES, getCitiesForProvince } from '@/data/canadaLocations';
 import { SelectOrCustom } from './SelectOrCustom';
 import styles from './FIJForm.module.scss';
+
+const FijLocationPicker = dynamic(
+  () => import('./FijLocationPicker').then((module) => module.FijLocationPicker),
+  { ssr: false, loading: () => <p className={styles.mapLoading}>Chargement de la carte d’ajustement…</p> }
+);
 
 interface FIJFormProps {
   initialData?: Fij;
@@ -24,6 +30,10 @@ export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: 
   const [province, setProvince] = useState(initialData?.province ?? '');
   const [postalCode, setPostalCode] = useState(initialData?.postalCode ?? '');
   const [country, setCountry] = useState(initialData?.country ?? 'Canada');
+  const [phone, setPhone] = useState(initialData?.phone ?? '');
+  const [unitNumber, setUnitNumber] = useState(initialData?.unitNumber ?? '');
+  const [status, setStatus] = useState<FijStatus>(initialData?.status ?? 'open');
+  const [statusNote, setStatusNote] = useState(initialData?.statusNote ?? '');
 
   const [latitude, setLatitude] = useState(initialData ? String(initialData.latitude) : '');
   const [longitude, setLongitude] = useState(initialData ? String(initialData.longitude) : '');
@@ -126,6 +136,10 @@ export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: 
         province: province.trim(),
         postalCode: postalCode.trim(),
         country: country.trim(),
+        phone: phone.trim() || undefined,
+        unitNumber: unitNumber.trim() || undefined,
+        status,
+        statusNote: status === 'closed' ? statusNote.trim() || undefined : undefined,
         latitude: parsedLatitude,
         longitude: parsedLongitude,
       });
@@ -143,6 +157,7 @@ export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: 
 
   return (
     <form className={styles.form} onSubmit={handleSubmit}>
+      <div className={styles.sectionHeading}><span>01</span><div><h2>La FIJ</h2><p>Son nom et le public qu’elle accueille.</p></div></div>
       <div className={styles.field}>
         <label className={styles.label} htmlFor="name">Nom de la FIJ</label>
         <input
@@ -169,6 +184,7 @@ export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: 
         </select>
       </div>
 
+      <div className={styles.sectionHeading}><span>02</span><div><h2>Adresse et contact</h2><p>Les informations utiles pour vous retrouver.</p></div></div>
       <div className={styles.field}>
         <label className={styles.label} htmlFor="address">Adresse</label>
         <input
@@ -236,6 +252,32 @@ export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: 
         />
       </div>
 
+      <div className={styles.row}>
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="unitNumber">Appartement / local (optionnel)</label>
+          <input id="unitNumber" className={styles.input} value={unitNumber} onChange={(e) => setUnitNumber(e.target.value)} placeholder="Ex : local 201" />
+        </div>
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="phone">Téléphone (optionnel)</label>
+          <input id="phone" className={styles.input} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="819 555-1234" />
+        </div>
+      </div>
+
+      {initialData && (
+        <div className={styles.field}>
+          <span className={styles.label}>Disponibilité publique</span>
+          <div className={styles.statusToggle} role="group" aria-label="Statut de la FIJ">
+            {(['open', 'closed'] as FijStatus[]).map((value) => (
+              <button key={value} type="button" className={status === value ? styles.statusActive : styles.statusOption} onClick={() => setStatus(value)}>
+                {value === 'open' ? 'Ouvert' : 'Fermé'}
+              </button>
+            ))}
+          </div>
+          {status === 'closed' && <div className={styles.field}><label className={styles.label} htmlFor="statusNote">Note de fermeture (optionnel)</label><input id="statusNote" className={styles.input} value={statusNote} onChange={(e) => setStatusNote(e.target.value)} placeholder="Ex : Fermé exceptionnellement ce soir" maxLength={160} /></div>}
+        </div>
+      )}
+
+      <div className={styles.sectionHeading}><span>03</span><div><h2>Position sur la carte</h2><p>Localisez l’adresse, puis vérifiez le marqueur.</p></div></div>
       <div className={styles.geocodeRow}>
         <button
           type="button"
@@ -243,7 +285,7 @@ export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: 
           onClick={handleGeocode}
           disabled={geocodeStatus === 'loading'}
         >
-          {geocodeStatus === 'loading' ? 'Géocodage…' : "📍 Géocoder l'adresse"}
+          {geocodeStatus === 'loading' ? 'Géocodage…' : "Localiser l'adresse"}
         </button>
         <span
           className={`${styles.geocodeStatus} ${
@@ -289,6 +331,13 @@ export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: 
         pas trouvée ou si la position doit être affinée (clic droit sur un point dans Google Maps
         pour copier ses coordonnées).
       </p>
+
+      {Number.isFinite(parseFloat(latitude)) && Number.isFinite(parseFloat(longitude)) && (
+        <div className={styles.field}>
+          <span className={styles.label}>Position précise sur la carte</span>
+          <FijLocationPicker latitude={parseFloat(latitude)} longitude={parseFloat(longitude)} onChange={(nextLatitude, nextLongitude) => { setLatitude(nextLatitude.toFixed(6)); setLongitude(nextLongitude.toFixed(6)); setGeocodeStatus('success'); setGeocodeMessage('Position ajustée manuellement.'); }} />
+        </div>
+      )}
 
       {formError && <p className={styles.formError}>{formError}</p>}
 
