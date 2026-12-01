@@ -4,6 +4,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { ConnectionError } from 'sequelize';
 import { databaseMode, databaseUrl } from '../src/lib/db/config';
+import { getConnection } from '../src/lib/db/connection';
 import { getModels } from '../src/lib/db/models/associations';
 import { createFijWithModel, editFij, findFij, insertFij, insertManyFij, listFij, removeFij } from '../src/app/api/fij/fij-queries';
 import { GET } from '../src/app/api/fij/route';
@@ -76,6 +77,10 @@ test('URL renseignée sélectionne Sequelize sans socket et transmet le tri', as
       assert.equal(fij[0]?.createdAt, '2026-01-01T00:00:00.000Z');
     } finally { model.findAll = previous; }
   } finally { process.env.DATABASE_URL = original; }
+});
+
+test('Sequelize reçoit explicitement le pilote pg sans ouvrir de connexion', () => {
+  assert.equal(getConnection().config.dialectModule, require('pg'));
 });
 
 test('connexion PostgreSQL refusée en développement local : lectures simulées et écritures bloquées', async () => {
