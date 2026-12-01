@@ -4,7 +4,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { ConnectionError } from 'sequelize';
 import { databaseMode, databaseUrl } from '../src/lib/db/config';
-import { getConnection } from '../src/lib/db/connection';
+import { connectionOptions, getConnection } from '../src/lib/db/connection';
 import { getModels } from '../src/lib/db/models/associations';
 import { createFijWithModel, editFij, findFij, insertFij, insertManyFij, listFij, removeFij } from '../src/app/api/fij/fij-queries';
 import { GET } from '../src/app/api/fij/route';
@@ -81,6 +81,14 @@ test('URL renseignée sélectionne Sequelize sans socket et transmet le tri', as
 
 test('Sequelize reçoit explicitement le pilote pg sans ouvrir de connexion', () => {
   assert.equal(getConnection().config.dialectModule, require('pg'));
+});
+
+test('le pooler Supabase utilise son autorité de certification et décode le mot de passe', () => {
+  const options = connectionOptions('postgresql://postgres.ref:a%40%40b@aws-0-ca-central-1.pooler.supabase.com:5432/postgres?sslmode=require');
+  assert.equal(options.password, 'a@@b');
+  assert.equal(options.dialectOptions.ssl.rejectUnauthorized, true);
+  assert.match(options.dialectOptions.ssl.ca ?? '', /BEGIN CERTIFICATE/);
+  assert.equal('ca' in connectionOptions('postgresql://user:pass@other.example/db').dialectOptions.ssl, false);
 });
 
 test('connexion PostgreSQL refusée en développement local : lectures simulées et écritures bloquées', async () => {

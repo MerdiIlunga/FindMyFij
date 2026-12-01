@@ -15,11 +15,20 @@ if (!/^postgres(?:ql)?:\/\//i.test(url)) {
 }
 
 const { Sequelize, QueryTypes } = require('sequelize');
+const { ca } = require('../src/lib/db/supabase-ca.json');
 let sequelize;
 try {
-  sequelize = new Sequelize(url, {
+  const parsed = new URL(url);
+  const host = parsed.hostname;
+  const isSupabase = host.endsWith('.pooler.supabase.com') || /^db\.[^.]+\.supabase\.co$/.test(host);
+  sequelize = new Sequelize({
+    host,
+    port: parsed.port ? Number(parsed.port) : 5432,
+    database: decodeURIComponent(parsed.pathname.slice(1)),
+    username: decodeURIComponent(parsed.username),
+    password: decodeURIComponent(parsed.password),
     dialect: 'postgres', logging: false,
-    dialectOptions: { ssl: { rejectUnauthorized: true } },
+    dialectOptions: { ssl: { rejectUnauthorized: true, ...(isSupabase ? { ca } : {}) } },
   });
 } catch {
   console.error('DATABASE_URL est invalide.');
