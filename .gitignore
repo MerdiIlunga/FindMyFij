@@ -8,3 +8,5 @@ out
 .DS_Store
 *.log
 *.tsbuildinfo
+/CORRECTION-AJOUT-FIJ.md
+/PROMPT-REFONTE-BD.md
