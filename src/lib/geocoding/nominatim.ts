@@ -5,7 +5,7 @@ import type { GeocodeResult } from '@/types/fij';
  *
  * Isolé dans ce fichier afin de pouvoir le remplacer par un autre fournisseur
  * (Mapbox, Google Geocoding, etc.) sans toucher au reste de l'application —
- * seul src/services/fij.service.ts et la route API en dépendent.
+ * les routes API en dépendent.
  *
  * ATTENTION : Nominatim impose une limite d'1 requête/seconde et demande un
  * User-Agent identifiable. Ne jamais boucler dessus pour géocoder en masse.

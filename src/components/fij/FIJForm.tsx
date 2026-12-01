@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { FIJ_CATEGORIES, type Fij, type FijInput, type FijStatus } from '@/types/fij';
 import { CANADIAN_PROVINCES, getCitiesForProvince } from '@/data/canadaLocations';
 import { SelectOrCustom } from './SelectOrCustom';
+import { fijInputSchema } from '@/lib/validation/fij';
 import styles from './FIJForm.module.scss';
 
 const FijLocationPicker = dynamic(
@@ -128,7 +129,7 @@ export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: 
 
     setIsSubmitting(true);
     try {
-      await onSubmit({
+      const candidate = {
         name: name.trim(),
         category,
         address: address.trim(),
@@ -142,7 +143,13 @@ export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: 
         statusNote: status === 'closed' ? statusNote.trim() || undefined : undefined,
         latitude: parsedLatitude,
         longitude: parsedLongitude,
-      });
+      };
+      const validated = fijInputSchema.safeParse(candidate);
+      if (!validated.success) {
+        setFormError('Veuillez vérifier les champs du formulaire.');
+        return;
+      }
+      await onSubmit(validated.data);
       // Bref retour visuel positif avant que le parent ne redirige (le
       // bouton passe au vert avec une confirmation), pour que l'action
       // se sente réactive même si la navigation qui suit est quasi

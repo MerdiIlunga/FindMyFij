@@ -1,12 +1,14 @@
 import Link from 'next/link';
-import { getAllFij } from '@/services/fij.service';
+import { listFij } from '@/app/api/fij/fij-queries';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { FijAdminDashboard } from './FijAdminDashboard';
 import styles from './admin.module.scss';
 import { LogoutButton } from '@/components/admin/LogoutButton';
 
+export const dynamic = 'force-dynamic';
+
 export default async function AdminFijPage() {
-  const fijList = await getAllFij();
+  const fijList = await listFij();
 
   return (
     <div className={styles.page}>

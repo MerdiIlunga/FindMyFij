@@ -2,7 +2,7 @@ import type { Fij } from '@/types/fij';
 
 /**
  * Données de test utilisées automatiquement quand Supabase n'est pas
- * configuré (voir src/services/fij.service.ts). Suffisamment nombreuses et
+ * configuré (voir src/app/api/fij/fij-queries.ts). Suffisamment nombreuses et
  * groupées pour que le clustering, la recherche et le calcul de proximité
  * soient réellement visibles.
  */

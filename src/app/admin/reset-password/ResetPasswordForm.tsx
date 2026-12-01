@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, type FormEvent } from 'react';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+import { z } from 'zod';
 import styles from '../login/login.module.scss';
 export function ResetPasswordForm() {
   const [isPending, setIsPending] = useState(false);
@@ -14,7 +15,7 @@ export function ResetPasswordForm() {
   }, []);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const data = new FormData(event.currentTarget); const password = String(data.get('password') ?? ''); const confirmation = String(data.get('confirmation') ?? '');
-    if (password.length < 8) { setError('Le mot de passe doit contenir au moins 8 caractères.'); return; }
+    if (!z.string().min(8).safeParse(password).success) { setError('Le mot de passe doit contenir au moins 8 caractères.'); return; }
     if (password !== confirmation) { setError('Les mots de passe ne correspondent pas.'); return; }
     setError(null); setIsPending(true);
     getSupabaseBrowserClient().auth.updateUser({ password }).then(({ error: updateError }) => { if (updateError) setError('Le lien est expiré ou invalide. Demandez un nouveau lien.'); else window.location.assign('/admin/fij'); }).finally(() => setIsPending(false));

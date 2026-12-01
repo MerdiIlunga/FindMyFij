@@ -1,13 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getRoutes, getDistances, type LatLon, type RoutingProfile } from '@/lib/routing/locationiq';
+import { z } from 'zod';
+
+const latLonSchema = z.object({ latitude: z.number().finite().min(-90).max(90), longitude: z.number().finite().min(-180).max(180) });
 
 function isLatLon(value: unknown): value is LatLon {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof (value as LatLon).latitude === 'number' &&
-    typeof (value as LatLon).longitude === 'number'
-  );
+  return latLonSchema.safeParse(value).success;
 }
 
 function resolveProfile(value: unknown): RoutingProfile {
@@ -22,7 +20,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Corps de requête JSON invalide.' }, { status: 400 });
   }
 
-  const { origin, destination, destinations, profile } = body as {
+  const { origin, destination, destinations, profile } = (body ?? {}) as {
     origin?: unknown;
     destination?: unknown;
     destinations?: unknown;

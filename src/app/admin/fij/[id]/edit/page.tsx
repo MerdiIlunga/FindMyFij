@@ -1,17 +1,19 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getFijById } from '@/services/fij.service';
+import { findFij } from '@/app/api/fij/fij-queries';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { EditFijForm } from './EditFijForm';
 import styles from '../../admin.module.scss';
 import formStyles from '../../new/new.module.scss';
+
+export const dynamic = 'force-dynamic';
 
 interface EditFijPageProps {
   params: { id: string };
 }
 
 export default async function EditFijPage({ params }: EditFijPageProps) {
-  const fij = await getFijById(params.id);
+  const fij = await findFij(params.id);
   if (!fij) notFound();
 
   return (
