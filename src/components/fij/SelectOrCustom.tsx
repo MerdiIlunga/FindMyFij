@@ -13,6 +13,7 @@ interface SelectOrCustomProps {
   placeholder?: string;
   disabled?: boolean;
   required?: boolean;
+  error?: string;
 }
 
 const CUSTOM_OPTION = '__custom__';
@@ -26,6 +27,7 @@ export function SelectOrCustom({
   placeholder = '',
   disabled = false,
   required = false,
+  error,
 }: SelectOrCustomProps) {
   const valueInOptions = value !== '' && options.includes(value);
   const [mode, setMode] = useState<'list' | 'custom'>(
@@ -66,6 +68,8 @@ export function SelectOrCustom({
           onChange={(e) => handleSelectChange(e.target.value)}
           disabled={disabled}
           required={required}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? `${id}-error` : undefined}
         >
           <option value="" disabled>
             Sélectionner
@@ -87,6 +91,8 @@ export function SelectOrCustom({
             placeholder={placeholder}
             disabled={disabled}
             required={required}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? `${id}-error` : undefined}
           />
           {options.length > 0 && (
             <button
@@ -102,6 +108,7 @@ export function SelectOrCustom({
           )}
         </div>
       )}
+      {error && <p id={`${id}-error`} className={styles.fieldError} role="alert">{error}</p>}
     </div>
   );
 }

@@ -1,12 +1,12 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { FIJForm } from '@/components/fij/FIJForm';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
-import { createFijAction } from '../actions';
-import type { FijInput } from '@/types/fij';
+import { createFijAction, listZonesAction } from '../actions';
+import type { FijInput, ZoneOption } from '@/types/fij';
 import styles from '../admin.module.scss';
 import formStyles from './new.module.scss';
 import { FijImport } from '../FijImport';
@@ -14,9 +14,33 @@ import { FijImport } from '../FijImport';
 export default function NewFijPage() {
   const router = useRouter();
   const [mode, setMode] = useState<'form' | 'import'>('form');
+  const [zones, setZones] = useState<ZoneOption[]>([]);
+  const [zonesLoading, setZonesLoading] = useState(true);
+  const [zonesError, setZonesError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    listZonesAction().then(result => { if (active) setZones(result); })
+      .catch(() => { if (active) setZonesError('Impossible de charger les zones. La création est indisponible pour le moment.'); })
+      .finally(() => { if (active) setZonesLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   async function handleSubmit(input: FijInput) {
-    await createFijAction(input);
+    const result = await createFijAction(input);
+    if (result?.error === 'zone-invalid') {
+      setZonesLoading(true);
+      setZonesError(null);
+      try {
+        setZones(await listZonesAction());
+      } catch {
+        setZones([]);
+        setZonesError('Impossible de recharger les zones. La création est indisponible pour le moment.');
+      } finally {
+        setZonesLoading(false);
+      }
+    }
+    if (result) return result;
     router.push('/admin/fij');
     router.refresh();
   }
@@ -51,7 +75,7 @@ export default function NewFijPage() {
         {mode === 'import' ? <FijImport /> : <>
         <div className={formStyles.layout}>
           <div className={formStyles.formCard}>
-            <FIJForm submitLabel="Créer la FIJ" onSubmit={handleSubmit} />
+            <FIJForm submitLabel="Créer la FIJ" onSubmit={handleSubmit} zones={zones} zonesLoading={zonesLoading} zonesError={zonesError} />
           </div>
           <aside className={formStyles.tips}>
             <p className={formStyles.tipsTitle}>Avant de créer</p>

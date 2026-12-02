@@ -20,7 +20,7 @@ export function defineFij(s: Sequelize) {
     src: { type: DataTypes.TEXT, allowNull: true },
     latitude: { type: DataTypes.DOUBLE, allowNull: false },
     longitude: { type: DataTypes.DOUBLE, allowNull: false },
-    created_at: { type: DataTypes.DATE, allowNull: false },
-    updated_at: { type: DataTypes.DATE, allowNull: false },
+    created_at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
+    updated_at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
   }, { tableName: 'fij', schema: 'public', timestamps: false });
 }

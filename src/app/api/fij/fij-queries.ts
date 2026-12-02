@@ -1,7 +1,7 @@
 import { databaseMode } from '@/lib/db/config';
 import { getModels } from '@/lib/db/models/associations';
 import { MOCK_FIJ } from '@/data/mockFij';
-import type { Fij, FijInput, FijUpdateInput } from '@/types/fij';
+import type { Fij, FijCreateInput, FijInput, FijUpdateInput, ZoneOption } from '@/types/fij';
 import { ConnectionError, type Model, type ModelStatic } from 'sequelize';
 
 let failedLocalUrl: string | undefined;
@@ -91,13 +91,19 @@ export async function findFij(id: string): Promise<Fij | null> {
   }
 }
 
-// The existing creation payload intentionally remains unchanged. zone_id is not
-// invented here; the real creation issue is outside this conversion task.
-export async function createFijWithModel(model: ModelStatic<Model>, input: FijInput): Promise<Fij> {
-  const row = await model.create(toColumns(input));
+export async function listZones(): Promise<ZoneOption[]> {
+  const rows = await getModels().Zone.findAll({ attributes: ['id', 'name'], order: [['position', 'ASC'], ['name', 'ASC']] });
+  return rows.map(row => {
+    const zone = row.get({ plain: true }) as ZoneOption;
+    return { id: zone.id, name: zone.name };
+  });
+}
+
+export async function createFijWithModel(model: ModelStatic<Model>, input: FijCreateInput): Promise<Fij> {
+  const row = await model.create({ ...toColumns(input), zone_id: input.zoneId });
   return rowToFij(row);
 }
-export async function insertFij(input: FijInput): Promise<Fij> {
+export async function insertFij(input: FijCreateInput): Promise<Fij> {
   return createFijWithModel(writableModel(), input);
 }
 export async function insertManyFij(inputs: FijInput[]): Promise<Fij[]> {

@@ -154,6 +154,7 @@
   background: rgba(232, 57, 74, 0.1);
   border-radius: v.$radius-sm;
 }
+.fieldError { color: v.$color-danger; font-size: v.$font-size-sm; margin: 0; }
 
 .hint {
   font-size: v.$font-size-xs;

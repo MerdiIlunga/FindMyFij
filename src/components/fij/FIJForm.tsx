@@ -2,10 +2,10 @@
 
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
-import { FIJ_CATEGORIES, type Fij, type FijInput, type FijStatus } from '@/types/fij';
+import { FIJ_CATEGORIES, type Fij, type FijInput, type FijStatus, type ZoneOption } from '@/types/fij';
 import { CANADIAN_PROVINCES, getCitiesForProvince } from '@/data/canadaLocations';
 import { SelectOrCustom } from './SelectOrCustom';
-import { fijInputSchema } from '@/lib/validation/fij';
+import { fijCreateSchema, fijInputSchema } from '@/lib/validation/fij';
 import styles from './FIJForm.module.scss';
 
 const FijLocationPicker = dynamic(
@@ -16,12 +16,15 @@ const FijLocationPicker = dynamic(
 interface FIJFormProps {
   initialData?: Fij;
   submitLabel?: string;
-  onSubmit: (input: FijInput) => Promise<void>;
+  onSubmit: (input: FijInput) => Promise<void | { error: 'zone-invalid' | 'invalid-input' | 'unavailable' | 'access-denied' | 'unexpected' }>;
+  zones?: ZoneOption[];
+  zonesLoading?: boolean;
+  zonesError?: string | null;
 }
 
 type GeocodeStatus = 'idle' | 'loading' | 'success' | 'error';
 
-export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: FIJFormProps) {
+export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit, zones = [], zonesLoading = false, zonesError }: FIJFormProps) {
   const [name, setName] = useState(initialData?.name ?? '');
   const [category, setCategory] = useState<Fij['category']>(
     initialData?.category ?? FIJ_CATEGORIES[0]!
@@ -45,6 +48,18 @@ export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSucceeded, setSubmitSucceeded] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [zoneId, setZoneId] = useState('');
+  const zoneMessage = zonesError || (!zonesLoading && zones.length === 0
+    ? 'Aucune zone disponible. La création est impossible.'
+    : fieldErrors.zoneId);
+  function clearFieldError(field: string) {
+    setFieldErrors(previous => {
+      const next = { ...previous };
+      delete next[field];
+      return next;
+    });
+  }
 
   async function tryGeocode(
     query: string
@@ -108,26 +123,9 @@ export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setFormError(null);
-
-    const parsedLatitude = parseFloat(latitude);
-    const parsedLongitude = parseFloat(longitude);
-
-    if (!Number.isFinite(parsedLatitude) || !Number.isFinite(parsedLongitude)) {
-      setFormError(
-        "Veuillez géocoder l'adresse ou renseigner manuellement une latitude/longitude valides."
-      );
-      return;
-    }
-    if (parsedLatitude < -90 || parsedLatitude > 90 || parsedLongitude < -180 || parsedLongitude > 180) {
-      setFormError('Latitude/longitude hors des bornes valides.');
-      return;
-    }
-    if (!name.trim() || !address.trim() || !city.trim() || !province.trim() || !postalCode.trim()) {
-      setFormError('Veuillez remplir tous les champs obligatoires.');
-      return;
-    }
-
-    setIsSubmitting(true);
+    setFieldErrors({});
+    const parsedLatitude = latitude.trim() === '' ? NaN : Number(latitude);
+    const parsedLongitude = longitude.trim() === '' ? NaN : Number(longitude);
     try {
       const candidate = {
         name: name.trim(),
@@ -143,27 +141,53 @@ export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: 
         statusNote: status === 'closed' ? statusNote.trim() || undefined : undefined,
         latitude: parsedLatitude,
         longitude: parsedLongitude,
+        ...(!initialData ? { zoneId } : {}),
       };
-      const validated = fijInputSchema.safeParse(candidate);
+      const validated = (initialData ? fijInputSchema : fijCreateSchema).safeParse(candidate);
       if (!validated.success) {
-        setFormError('Veuillez vérifier les champs du formulaire.');
+        const messages: Record<string, string> = {};
+        for (const issue of validated.error.issues) {
+          const field = String(issue.path[0]);
+          if (messages[field]) continue;
+          messages[field] = field === 'zoneId' ? 'Sélectionnez une zone.'
+            : field === 'latitude' || field === 'longitude' ? 'Saisissez une coordonnée valide.'
+            : field === 'statusNote' ? 'La note ne peut pas dépasser 160 caractères.'
+            : 'Ce champ est obligatoire.';
+        }
+        setFieldErrors(messages);
         return;
       }
-      await onSubmit(validated.data);
+      setIsSubmitting(true);
+      const result = await onSubmit(validated.data);
+      if (result?.error) {
+        if (result.error === 'zone-invalid') {
+          setZoneId('');
+          setFieldErrors({ zoneId: 'Cette zone n’est plus valide. Sélectionnez une autre zone.' });
+        } else if (result.error === 'access-denied') {
+          setFormError('Votre session a expiré. Reconnectez-vous avant de réessayer.');
+        } else if (result.error === 'unavailable') {
+          setFormError('La création est indisponible tant que la base de données est inaccessible.');
+        } else if (result.error === 'invalid-input') {
+          setFormError('Vérifiez les champs du formulaire avant de réessayer.');
+        } else {
+          setFormError('Impossible de créer la FIJ pour le moment. Réessayez plus tard.');
+        }
+        return;
+      }
       // Bref retour visuel positif avant que le parent ne redirige (le
       // bouton passe au vert avec une confirmation), pour que l'action
       // se sente réactive même si la navigation qui suit est quasi
       // instantanée.
       setSubmitSucceeded(true);
-    } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Une erreur est survenue.');
+    } catch {
+      setFormError('Impossible d’enregistrer la FIJ pour le moment. Réessayez plus tard.');
     } finally {
       setIsSubmitting(false);
     }
   }
 
   return (
-    <form className={styles.form} onSubmit={handleSubmit}>
+    <form className={styles.form} onSubmit={handleSubmit} noValidate>
       <div className={styles.sectionHeading}><span>01</span><div><h2>La FIJ</h2><p>Son nom et le public qu’elle accueille.</p></div></div>
       <div className={styles.field}>
         <label className={styles.label} htmlFor="name">Nom de la FIJ</label>
@@ -171,11 +195,27 @@ export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: 
           id="name"
           className={styles.input}
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => { setName(e.target.value); clearFieldError('name'); }}
           placeholder="FIJ Espoir"
           required
+          aria-invalid={Boolean(fieldErrors.name)}
+          aria-describedby={fieldErrors.name ? 'name-error' : undefined}
         />
+        {fieldErrors.name && <p id="name-error" className={styles.fieldError} role="alert">{fieldErrors.name}</p>}
       </div>
+
+      {!initialData && <div className={styles.field}>
+        <label className={styles.label} htmlFor="zoneId">Zone</label>
+        <select id="zoneId" className={styles.select} value={zoneId}
+          onChange={event => { setZoneId(event.target.value); clearFieldError('zoneId'); }}
+          required aria-invalid={Boolean(zoneMessage)}
+          aria-describedby={zoneMessage ? 'zoneId-error' : undefined}>
+          <option value="">Sélectionner une zone</option>
+          {zones.map(zone => <option key={zone.id} value={zone.id}>{zone.name}</option>)}
+        </select>
+        {zoneMessage && <p id="zoneId-error" className={styles.fieldError} role="alert">{zoneMessage}</p>}
+        {zonesLoading && <p className={styles.hint}>Chargement des zones…</p>}
+      </div>}
 
       <div className={styles.field}>
         <label className={styles.label} htmlFor="category">Catégorie</label>
@@ -200,11 +240,15 @@ export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: 
           value={address}
           onChange={(e) => {
             setAddress(e.target.value);
+            clearFieldError('address');
             setGeocodeStatus('idle');
           }}
           placeholder="123 rue Principale"
           required
+          aria-invalid={Boolean(fieldErrors.address)}
+          aria-describedby={fieldErrors.address ? 'address-error' : undefined}
         />
+        {fieldErrors.address && <p id="address-error" className={styles.fieldError} role="alert">{fieldErrors.address}</p>}
       </div>
 
       <div className={styles.row}>
@@ -213,6 +257,7 @@ export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: 
           value={province}
           onChange={(newProvince: string) => {
             setProvince(newProvince);
+            clearFieldError('province');
             setCity('');
             setGeocodeStatus('idle');
           }}
@@ -220,12 +265,14 @@ export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: 
           otherLabel="Autre province/territoire"
           placeholder="Ex: QC"
           required
+          error={fieldErrors.province}
         />
         <SelectOrCustom
           label="Ville"
           value={city}
           onChange={(newCity: string) => {
             setCity(newCity);
+            clearFieldError('city');
             setGeocodeStatus('idle');
           }}
           options={getCitiesForProvince(province)}
@@ -233,6 +280,7 @@ export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: 
           placeholder="Ex: Gatineau"
           disabled={!province}
           required
+          error={fieldErrors.city}
         />
       </div>
 
@@ -243,19 +291,23 @@ export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: 
             id="postalCode"
             className={styles.input}
             value={postalCode}
-            onChange={(e) => setPostalCode(e.target.value)}
+            onChange={(e) => { setPostalCode(e.target.value); clearFieldError('postalCode'); }}
             placeholder="J8X 1A1"
             required
+            aria-invalid={Boolean(fieldErrors.postalCode)}
+            aria-describedby={fieldErrors.postalCode ? 'postalCode-error' : undefined}
           />
+          {fieldErrors.postalCode && <p id="postalCode-error" className={styles.fieldError} role="alert">{fieldErrors.postalCode}</p>}
         </div>
         <SelectOrCustom
           label="Pays"
           value={country}
-          onChange={setCountry}
+          onChange={value => { setCountry(value); clearFieldError('country'); }}
           options={['Canada']}
           otherLabel="Autre pays"
           placeholder="Ex: Canada"
           required
+          error={fieldErrors.country}
         />
       </div>
 
@@ -316,9 +368,10 @@ export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: 
             type="number"
             step="0.000001"
             value={latitude}
-            onChange={(e) => setLatitude(e.target.value)}
+            onChange={(e) => { setLatitude(e.target.value); clearFieldError('latitude'); }}
             placeholder="45.4290"
           />
+          {fieldErrors.latitude && <p className={styles.fieldError} role="alert">{fieldErrors.latitude}</p>}
         </div>
         <div className={styles.field}>
           <label className={styles.label} htmlFor="longitude">Longitude</label>
@@ -328,9 +381,10 @@ export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: 
             type="number"
             step="0.000001"
             value={longitude}
-            onChange={(e) => setLongitude(e.target.value)}
+            onChange={(e) => { setLongitude(e.target.value); clearFieldError('longitude'); }}
             placeholder="-75.7173"
           />
+          {fieldErrors.longitude && <p className={styles.fieldError} role="alert">{fieldErrors.longitude}</p>}
         </div>
       </div>
       <p className={styles.hint}>
@@ -351,7 +405,7 @@ export function FIJForm({ initialData, submitLabel = 'Enregistrer', onSubmit }: 
       <button
         type="submit"
         className={`${styles.submitButton} ${submitSucceeded ? styles.submitButtonSuccess : ''}`}
-        disabled={isSubmitting || submitSucceeded}
+        disabled={isSubmitting || submitSucceeded || (!initialData && (zonesLoading || Boolean(zonesError) || zones.length === 0))}
       >
         {submitSucceeded ? '✓ Enregistré' : isSubmitting ? 'Enregistrement…' : submitLabel}
       </button>

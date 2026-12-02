@@ -15,5 +15,6 @@ export const fijInputSchema = z.object({
   latitude: z.number().finite().min(-90).max(90),
   longitude: z.number().finite().min(-180).max(180),
 });
+export const fijCreateSchema = fijInputSchema.extend({ zoneId: z.uuid() });
 export const fijUpdateSchema = fijInputSchema.partial();
 export const fijBatchSchema = z.array(fijInputSchema).min(1);

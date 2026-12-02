@@ -1,6 +1,9 @@
 node_modules
 .npm-cache/
 .next
+.next-playwright*/
+test-results/
+playwright-report/
 out
 .env
 .env.example
