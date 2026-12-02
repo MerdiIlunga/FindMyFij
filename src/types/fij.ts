@@ -57,7 +57,9 @@ export interface Fij {
 export type FijGroupBy = 'category' | 'city' | 'province' | 'country';
 
 /** Champs nécessaires pour créer une FIJ (id/dates générés par la base). */
-export type FijInput = Omit<Fij, 'id' | 'createdAt' | 'updatedAt'>;
+export type FijInput = Omit<Fij, 'id' | 'createdAt' | 'updatedAt'> & { zoneId?: string };
+export type FijCreateInput = FijInput & { zoneId: string };
+export type ZoneOption = { id: string; name: string };
 
 /** Champs modifiables lors d'une mise à jour. */
 export type FijUpdateInput = Partial<FijInput>;

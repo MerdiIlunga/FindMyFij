@@ -6,10 +6,11 @@ import { ConnectionError } from 'sequelize';
 import { databaseMode, databaseUrl } from '../src/lib/db/config';
 import { connectionOptions, getConnection } from '../src/lib/db/connection';
 import { getModels } from '../src/lib/db/models/associations';
-import { createFijWithModel, editFij, findFij, insertFij, insertManyFij, listFij, removeFij } from '../src/app/api/fij/fij-queries';
+import { createFijWithModel, editFij, findFij, insertFij, insertManyFij, listFij, listZones, removeFij } from '../src/app/api/fij/fij-queries';
 import { GET } from '../src/app/api/fij/route';
 import { GET as GET_BY_ID } from '../src/app/api/fij/[id]/route';
-import type { FijInput } from '../src/types/fij';
+import type { FijCreateInput, FijInput } from '../src/types/fij';
+import { fijCreateSchema } from '../src/lib/validation/fij';
 
 const original = process.env.DATABASE_URL;
 const input: FijInput = {
@@ -17,6 +18,7 @@ const input: FijInput = {
   province: 'QC', country: 'Canada', postalCode: 'J8X 1A1', status: 'open',
   latitude: 45.4, longitude: -75.7,
 };
+const createInput: FijCreateInput = { ...input, zoneId: '10000000-0000-4000-8000-000000000001' };
 const row = {
   id: '20000000-0000-4000-8000-000000000001', ...input,
   postal_code: input.postalCode, phone: null, unit_number: null, status_note: null,
@@ -113,7 +115,7 @@ test('connexion PostgreSQL refusée en développement local : lectures simulées
     assert.equal(fij.length, 25);
     assert.equal(attempts, 1);
     assert.equal((await findFij(fij[0]!.id))?.id, fij[0]!.id);
-    await assert.rejects(insertFij(input), /mode simulé/);
+    await assert.rejects(insertFij(createInput), /mode simulé/);
   } finally {
     model.findAll = previous;
     process.env.DATABASE_URL = original;
@@ -166,14 +168,51 @@ test('une erreur SQL locale reste visible', async () => {
   }
 });
 
-test('création FIJ transmet seulement les champs du payload existant à Sequelize simulé', async () => {
+test('création FIJ exige une zone et transmet son identifiant à Sequelize simulé', async () => {
   let values: Record<string, unknown> | undefined;
   const model = { create: async (next: Record<string, unknown>) => { values = next; return instance; } };
-  await createFijWithModel(model as never, input);
+  assert.equal(fijCreateSchema.safeParse(input).success, false);
+  assert.equal(fijCreateSchema.safeParse(createInput).success, true);
+  await createFijWithModel(model as never, createInput);
   assert.equal(values?.postal_code, input.postalCode);
   assert.equal(values?.latitude, input.latitude);
   assert.equal(values?.longitude, input.longitude);
-  assert.equal(values?.zone_id, undefined);
+  assert.equal(values?.zone_id, createInput.zoneId);
+});
+
+test('le vrai modèle Sequelize valide la création avec les dates par défaut', async () => {
+  const model = getModels().Fij;
+  const instance = model.build({
+    zone_id: createInput.zoneId,
+    name: createInput.name,
+    category: createInput.category,
+    address: createInput.address,
+    city: createInput.city,
+    province: createInput.province,
+    country: createInput.country,
+    postal_code: createInput.postalCode,
+    status: createInput.status,
+    latitude: createInput.latitude,
+    longitude: createInput.longitude,
+  });
+  await instance.validate();
+  assert.ok(instance.get('created_at') instanceof Date);
+  assert.ok(instance.get('updated_at') instanceof Date);
+});
+
+test('liste les zones existantes avec leur identifiant et leur nom', async () => {
+  const model = getModels().Zone;
+  const previous = model.findAll;
+  let options: unknown;
+  try {
+    model.findAll = (async (query: unknown) => {
+      options = query;
+      return [{ get: () => ({ id: createInput.zoneId, name: 'Gatineau', slug: 'gatineau' }) }];
+    }) as typeof model.findAll;
+    assert.deepEqual(await listZones(), [{ id: createInput.zoneId, name: 'Gatineau' }]);
+    assert.deepEqual((options as { attributes: string[] }).attributes, ['id', 'name']);
+    assert.deepEqual((options as { order: string[][] }).order, [['position', 'ASC'], ['name', 'ASC']]);
+  } finally { model.findAll = previous; }
 });
 
 test('lecture, modification, import et suppression utilisent les méthodes Sequelize simulées', async () => {

@@ -4,18 +4,20 @@ import { useState, useTransition } from 'react';
 import { deleteFijAction } from '@/app/admin/fij/actions';
 import styles from './FijAdminDashboard.module.scss';
 
-export function FijDeleteButton({ id, name }: { id: string; name: string }) {
+export function FijDeleteButton({ id, name, onConfirm = deleteFijAction }: { id: string; name: string; onConfirm?: (id: string) => Promise<void> }) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [step, setStep] = useState<0 | 1 | 2>(0);
 
   function handleDelete() {
-    if (!window.confirm(`Supprimer définitivement « ${name} » ?`)) return;
+    if (step !== 2) return;
+    setStep(0);
     setError(null);
     startTransition(async () => {
       try {
-        await deleteFijAction(id);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Suppression impossible.');
+        await onConfirm(id);
+      } catch {
+        setError('Suppression impossible pour le moment. Réessayez plus tard.');
       }
     });
   }
@@ -25,7 +27,7 @@ export function FijDeleteButton({ id, name }: { id: string; name: string }) {
       <button
         type="button"
         className={styles.deleteButton}
-        onClick={handleDelete}
+        onClick={() => { setError(null); setStep(1); }}
         disabled={isPending}
         aria-label={`Supprimer ${name}`}
         title="Supprimer"
@@ -44,6 +46,20 @@ export function FijDeleteButton({ id, name }: { id: string; name: string }) {
           </svg>
         )}
       </button>
+      {step !== 0 && <div className={styles.deleteOverlay} onKeyDown={event => { if (event.key === 'Escape') setStep(0); }}>
+        <div className={styles.deleteDialog} role="dialog" aria-modal="true" aria-labelledby={`delete-title-${id}`} aria-describedby={`delete-description-${id}`}>
+          <h2 id={`delete-title-${id}`}>{step === 1 ? 'Supprimer cette FIJ ?' : 'Confirmer la suppression définitive'}</h2>
+          <p id={`delete-description-${id}`}>{step === 1
+            ? `Voulez-vous supprimer « ${name} » ?`
+            : `« ${name} » sera supprimée définitivement. Cette action est irréversible.`}</p>
+          <div className={styles.deleteDialogActions}>
+            <button type="button" onClick={() => setStep(0)} autoFocus>Annuler</button>
+            {step === 1
+              ? <button type="button" onClick={() => setStep(2)}>Continuer</button>
+              : <button type="button" className={styles.deleteConfirm} onClick={handleDelete}>Supprimer définitivement</button>}
+          </div>
+        </div>
+      </div>}
       {error && <div className={styles.deleteError}>{error}</div>}
     </>
   );

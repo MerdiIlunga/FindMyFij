@@ -12,6 +12,7 @@
     "typecheck": "node scripts/without-database.cjs tsc --noEmit",
     "test": "node scripts/without-database.cjs tsx --test tests/*.test.ts",
     "test:ui": "node tests/responsive.cjs",
+    "test:fij-e2e": "playwright test",
     "seed": "tsx scripts/seed.ts",
     "db:migrate": "node scripts/db-migrate.cjs"
   },
