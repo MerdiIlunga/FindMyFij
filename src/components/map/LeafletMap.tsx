@@ -189,7 +189,7 @@ export default function LeafletMap({
       return L.divIcon({
         html: `<div>${count}</div>`,
         className: 'marker-cluster-fij',
-        iconSize: L.point(40, 40, true),
+        iconSize: L.point(44, 44, true),
       });
     },
     []

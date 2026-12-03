@@ -3,9 +3,7 @@
 import {
   FIJ_CATEGORIES,
   CATEGORY_COLORS,
-  CATEGORY_DOTS,
   GLOBAL_COLOR,
-  GLOBAL_DOT,
   type FijCategory,
 } from '@/types/fij';
 import styles from './CategoryFilter.module.scss';
@@ -51,9 +49,7 @@ export function CategoryFilter({
           onClick={onToggleGlobal}
           aria-pressed={isGlobalActive}
         >
-          <span className={styles.chipDot} aria-hidden>
-            {GLOBAL_DOT}
-          </span>
+          <span className={styles.chipDot} style={{ backgroundColor: GLOBAL_COLOR }} aria-hidden="true" />
           Global
         </button>
         {FIJ_CATEGORIES.map((category) => {
@@ -67,9 +63,7 @@ export function CategoryFilter({
               onClick={() => onToggleCategory(category)}
               aria-pressed={isActive}
             >
-              <span className={styles.chipDot} aria-hidden>
-                {CATEGORY_DOTS[category]}
-              </span>
+              <span className={styles.chipDot} style={{ backgroundColor: CATEGORY_COLORS[category] }} aria-hidden="true" />
               {category}
             </button>
           );
@@ -91,7 +85,7 @@ export function CategoryFilter({
               checked={isGlobalActive}
               onChange={onToggleGlobal}
             />
-            <span aria-hidden>{GLOBAL_DOT}</span>
+            <span className={styles.dot} style={{ backgroundColor: GLOBAL_COLOR }} aria-hidden="true" />
             <span className={styles.label}>Global</span>
             <span className={styles.hintBadge}>Jeunes + Jeunes Ados</span>
           </label>
@@ -104,7 +98,7 @@ export function CategoryFilter({
                 checked={activeCategories.has(category)}
                 onChange={() => onToggleCategory(category)}
               />
-              <span aria-hidden>{CATEGORY_DOTS[category]}</span>
+              <span className={styles.dot} style={{ backgroundColor: CATEGORY_COLORS[category] }} aria-hidden="true" />
               <span className={styles.label}>{category}</span>
             </label>
           ))}

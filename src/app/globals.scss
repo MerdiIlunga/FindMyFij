@@ -162,8 +162,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 }
 
 .marker-cluster-fij {
-  background: rgba(255, 106, 44, 0.25);
+  background: v.$color-orange-500;
   border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 4px 10px rgba(12, 12, 46, 0.28);
 }
 .marker-cluster-fij div {
   background: v.$color-orange-500;

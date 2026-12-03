@@ -1,4 +1,5 @@
 @use '../../styles/variables' as v;
+@use '../../styles/mixins' as m;
 
 .section {
   margin-top: v.$space-5;
@@ -30,4 +31,8 @@
   text-align: center;
   color: var(--color-text-muted);
   font-size: v.$font-size-sm;
+}
+
+@include m.mobile {
+  .section { margin-top: v.$space-2; }
 }

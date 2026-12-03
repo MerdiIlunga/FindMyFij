@@ -100,4 +100,4 @@ $safe-right: env(safe-area-inset-right, 0px);
 $fab-size: 44px;
 $sheet-handle-height: 28px;
 // Doit correspondre à PEEK_HEIGHT dans MobileBottomSheet.tsx.
-$sheet-peek-height: 132px;
+$sheet-peek-height: min(212px, 40dvh);

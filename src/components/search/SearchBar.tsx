@@ -63,6 +63,7 @@ export function SearchBar({ fijList, onSelectFij, onAddressGeocoded }: SearchBar
 
   return (
     <div className={styles.wrapper}>
+      <div className={styles.searchField}>
       <div className={styles.inputRow}>
         <svg className={styles.icon} width="18" height="18" viewBox="0 0 24 24" fill="none">
           <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
@@ -108,13 +109,8 @@ export function SearchBar({ fijList, onSelectFij, onAddressGeocoded }: SearchBar
               key={fij.id}
               type="button"
               className={styles.resultItem}
-              // On sélectionne dès le mousedown (avant le blur/focus-loss de
-              // l'input) plutôt qu'au click : ça évite toute course avec le
-              // setTimeout de fermeture du dropdown et garantit que le clic
-              // déclenche bien le recentrage de la carte, y compris sur les
-              // écrans tactiles où le timing click/blur est moins fiable.
-              onMouseDown={(event) => {
-                event.preventDefault();
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
                 onSelectFij(fij);
                 setQuery(fij.name);
                 setIsFocused(false);
@@ -145,17 +141,28 @@ export function SearchBar({ fijList, onSelectFij, onAddressGeocoded }: SearchBar
             onClick={() => handleGeocodeSearch()}
             disabled={isGeocoding}
           >
-            📍 {isGeocoding ? 'Recherche en cours…' : `Rechercher l'adresse « ${query} »`}
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 21s7-5.7 7-12a7 7 0 1 0-14 0c0 6.3 7 12 7 12Z" stroke="currentColor" strokeWidth="1.8" />
+              <circle cx="12" cy="9" r="2.5" stroke="currentColor" strokeWidth="1.8" />
+            </svg>
+            {isGeocoding ? 'Recherche en cours…' : `Rechercher l'adresse « ${query} »`}
           </button>
 
           {geocodeError && <p className={styles.emptyState}>{geocodeError}</p>}
         </div>
       )}
+      </div>
       <div className={styles.nearestBox}>
         <label className={styles.nearestLabel} htmlFor="nearest-address">Trouver la FIJ la plus proche de mon adresse</label>
         <p className={styles.nearestHint}>Sans partager votre position GPS.</p>
         <div className={styles.nearestRow}>
-          <input id="nearest-address" className={styles.nearestInput} value={addressQuery} onChange={(event) => setAddressQuery(event.target.value)} placeholder="Votre adresse" onKeyDown={(event) => { if (event.key === 'Enter') handleGeocodeSearch(addressQuery); }} />
+          <div className={styles.nearestInputWrap}>
+            <svg className={styles.nearestIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 21s7-5.7 7-12a7 7 0 1 0-14 0c0 6.3 7 12 7 12Z" stroke="currentColor" strokeWidth="1.8" />
+              <circle cx="12" cy="9" r="2.5" stroke="currentColor" strokeWidth="1.8" />
+            </svg>
+            <input id="nearest-address" className={styles.nearestInput} value={addressQuery} onChange={(event) => setAddressQuery(event.target.value)} placeholder="Votre adresse" onKeyDown={(event) => { if (event.key === 'Enter') handleGeocodeSearch(addressQuery); }} />
+          </div>
           <button type="button" className={styles.nearestButton} onClick={() => handleGeocodeSearch(addressQuery)} disabled={isGeocoding || !addressQuery.trim()}>{isGeocoding ? '…' : 'Trouver'}</button>
         </div>
         {geocodeError && <p className={styles.nearestError}>{geocodeError}</p>}

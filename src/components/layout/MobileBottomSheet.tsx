@@ -23,7 +23,7 @@ interface MobileBottomSheetProps {
   onSnapChange?: (snap: SheetSnap) => void;
 }
 
-const PEEK_HEIGHT = 132;
+const PEEK_HEIGHT = 212;
 const HALF_RATIO = 0.5;
 const FULL_RATIO = 0.92;
 const NEXT_SNAP: Record<SheetSnap, SheetSnap> = { peek: 'half', half: 'full', full: 'peek' };
@@ -52,15 +52,20 @@ export function MobileBottomSheet({
   useEffect(() => {
     function updateViewport() {
       viewportHeight.current = window.innerHeight;
+      if (sheetRef.current) {
+        const height = Math.min(PEEK_HEIGHT, window.innerHeight * 0.4);
+        const snapHeight = snap === 'peek' ? height : window.innerHeight * (snap === 'half' ? HALF_RATIO : FULL_RATIO);
+        sheetRef.current.style.transform = `translateY(${window.innerHeight * FULL_RATIO - snapHeight}px)`;
+      }
     }
     updateViewport();
     window.addEventListener('resize', updateViewport);
     return () => window.removeEventListener('resize', updateViewport);
-  }, []);
+  }, [snap]);
 
   function heightFor(target: SheetSnap): number {
     const vh = viewportHeight.current || window.innerHeight;
-    if (target === 'peek') return PEEK_HEIGHT;
+    if (target === 'peek') return Math.min(PEEK_HEIGHT, vh * 0.4);
     if (target === 'half') return vh * HALF_RATIO;
     return vh * FULL_RATIO;
   }

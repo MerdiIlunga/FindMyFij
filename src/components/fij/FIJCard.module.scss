@@ -61,3 +61,17 @@
   font-weight: 700;
   color: v.$color-orange-600;
 }
+
+.chevron { flex-shrink: 0; color: var(--color-text-muted); opacity: .65; }
+
+@include m.mobile {
+  .card {
+    min-height: 62px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: var(--color-surface-muted);
+  }
+  .dot { width: 11px; height: 11px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--dot-color), transparent 88%); }
+  .name { font-size: 13px; }
+  .city { margin-top: 3px; }
+}

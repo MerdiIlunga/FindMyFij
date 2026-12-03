@@ -3,38 +3,25 @@ import { CATEGORY_COLORS, type FijCategory } from '@/types/fij';
 
 const iconCache = new Map<string, L.DivIcon>();
 
-/**
- * Pin à glyphe, plus lisible qu'un simple point et visuellement proche des
- * repères cartographiques courants sans dépendre d'une image externe.
- */
+/** Repère maison FIJ, dessiné en SVG pour rester net à toutes les tailles. */
 export function getFijIcon(category: FijCategory, isSelected = false): L.DivIcon {
   const cacheKey = `${category}-${isSelected ? 'selected' : 'default'}`;
   const cached = iconCache.get(cacheKey);
   if (cached) return cached;
 
   const color = CATEGORY_COLORS[category];
-  const size = isSelected ? 42 : 34;
-  const glyph = category === 'Jeunes' ? '✦' : '●';
+  const width = isSelected ? 46 : 38;
+  const height = isSelected ? 54 : 46;
 
   const icon = L.divIcon({
     className: 'fij-marker-icon',
-    html: `
-      <span style="
-        display:block;
-        width:${size}px;
-        height:${size}px;
-        border-radius:50% 50% 50% 0;
-        background:${color};
-        border:3px solid #ffffff; color:#fff; font:800 ${Math.round(size * .48)}px Arial;
-        text-align:center; line-height:${size - 6}px;
-        box-shadow:0 5px 14px rgba(12,12,46,0.42);
-        transform:rotate(-45deg) ${isSelected ? 'scale(1.15)' : 'scale(1)'};
-        transition: transform 150ms ease;
-      "><i style="display:block;font-style:normal;transform:rotate(45deg)">${glyph}</i></span>
-    `,
-    iconSize: [size, size],
-    iconAnchor: [size / 2, size],
-    popupAnchor: [0, -size],
+    html: `<svg width="${width}" height="${height}" viewBox="0 0 44 52" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" style="display:block;filter:drop-shadow(0 4px 5px rgba(12,12,46,.32))">
+      <path d="M22 2C10.95 2 2 10.95 2 22c0 15.4 20 28 20 28s20-12.6 20-28C42 10.95 33.05 2 22 2Z" fill="${color}" stroke="#fff" stroke-width="3"/>
+      <path d="m12 22 10-8 10 8h-2.8v11h-5.5v-6.8h-3.4V33h-5.5V22H12Z" fill="#fff"/>
+    </svg>`,
+    iconSize: [width, height],
+    iconAnchor: [width / 2, height],
+    popupAnchor: [0, -height],
   });
 
   iconCache.set(cacheKey, icon);
