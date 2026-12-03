@@ -120,7 +120,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 
 /* --- Overrides Leaflet pour coller à l'identité FIJ --- */
 .leaflet-popup-content-wrapper {
-  border-radius: v.$radius-md;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
   box-shadow: var(--shadow-lg);
   padding: 0;
   overflow: hidden;
@@ -130,8 +131,28 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 
 .leaflet-popup-content {
   margin: 0;
-  width: 300px !important;
+  width: min(360px, calc(100vw - 44px)) !important;
 }
+
+@media (max-width: 640px) {
+  .leaflet-popup-content {
+    max-height: max(150px, calc(100dvh - 470px));
+    overflow-y: auto;
+  }
+}
+
+.leaflet-container a.leaflet-popup-close-button {
+  top: 13px;
+  right: 13px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: #94a6bf;
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 30px;
+}
+.leaflet-container a.leaflet-popup-close-button:hover { color: var(--color-text-strong); }
 
 .leaflet-popup-tip {
   box-shadow: var(--shadow-md);

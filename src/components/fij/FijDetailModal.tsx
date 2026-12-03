@@ -42,7 +42,7 @@ export function FijDetailModal({ fij, onClose }: FijDetailModalProps) {
         <button type="button" className={styles.closeButton} onClick={onClose} aria-label="Fermer">
           ×
         </button>
-        <FIJDetails fij={fij} />
+        <FIJDetails fij={fij} titleId="fij-detail-title" />
       </div>
     </div>
   );

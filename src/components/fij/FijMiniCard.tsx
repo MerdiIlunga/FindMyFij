@@ -21,6 +21,7 @@ interface FijMiniCardProps {
  */
 export function FijMiniCard({ fij, distanceMeters, onViewDetails, onClose }: FijMiniCardProps) {
   const directionsUrl = buildGoogleMapsDirectionsUrl(fij);
+  const isClosed = fij.status === 'closed';
 
   return (
     <div className={styles.card}>
@@ -36,30 +37,25 @@ export function FijMiniCard({ fij, distanceMeters, onViewDetails, onClose }: Fij
           <p className={styles.name}>{fij.name}</p>
           <p className={styles.meta}>
             {fij.category} · {fij.city}
-            {fij.status === 'closed' ? ' · Fermé' : ''}
             {distanceMeters !== undefined ? ` · ${formatDistance(distanceMeters)}` : ''}
           </p>
+          <span className={`${styles.status} ${isClosed ? styles.closed : styles.open}`}>
+            {isClosed ? 'Fermée' : 'Ouvert'}
+          </span>
         </div>
       </div>
 
       <div className={styles.actions}>
-        <a
-          className={styles.primary}
-          href={directionsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
-            <path
-              d="M3 11l18-8-8 18-2-8-8-2z"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-          </svg>
-          Itinéraire
-        </a>
+        {isClosed ? (
+          <button type="button" className={styles.primary} disabled>Itinéraire</button>
+        ) : (
+          <a className={styles.primary} href={directionsUrl} target="_blank" rel="noopener noreferrer">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M3 11l18-8-8 18-2-8-8-2z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+            </svg>
+            Itinéraire
+          </a>
+        )}
         <button type="button" className={styles.secondary} onClick={() => onViewDetails(fij)}>
           Détails
         </button>

@@ -47,4 +47,6 @@ const MOCK_FIJ_DATA: Omit<Fij, 'status' | 'statusNote'>[] = [
   { id: 'fij-025', name: 'FIJ Longueuil', category: 'Jeunes', address: '825 rue Saint-Laurent Ouest', city: 'Longueuil', province: 'QC', country: 'Canada', postalCode: 'J4K 1C9', latitude: 45.5312, longitude: -73.5182, createdAt: '2025-01-10T00:00:00Z', updatedAt: '2025-01-10T00:00:00Z' },
 ];
 
-export const MOCK_FIJ: Fij[] = MOCK_FIJ_DATA.map((fij) => ({ ...fij, status: 'open' }));
+export const MOCK_FIJ: Fij[] = MOCK_FIJ_DATA.map((fij) => fij.id === 'fij-010'
+  ? { ...fij, status: 'closed', statusNote: 'Fermée temporairement.' }
+  : { ...fij, status: 'open' });

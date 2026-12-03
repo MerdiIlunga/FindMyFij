@@ -13,6 +13,7 @@ export interface FlyToTarget {
   latitude: number;
   longitude: number;
   zoom?: number;
+  origin?: { latitude: number; longitude: number };
   /** Incrémenté à chaque nouvelle demande pour forcer l'effet même si les coords sont identiques. */
   requestId: number;
 }
@@ -31,8 +32,8 @@ interface LeafletMapProps {
   onSelectFij: (fij: Fij) => void;
   onViewFullFij?: (fij: Fij) => void;
   referencePoint: ReferencePoint | null;
-  nearestFijId: string | null;
-  /** Trajet à pied réel (prioritaire par défaut) vers la FIJ la plus proche —
+  routeTargetFijId: string | null;
+  /** Trajet à pied réel (prioritaire par défaut) vers la FIJ ciblée —
    * `null` tant qu'il n'est pas disponible, auquel cas une ligne droite de
    * repli est affichée à sa place. */
   walkingRoute: RouteOption | null;
@@ -53,6 +54,22 @@ function FlyToController({ target }: { target: FlyToTarget | null }) {
   const map = useMap();
   useEffect(() => {
     if (!target) return;
+    if (target.origin) {
+      const mobile = window.matchMedia('(max-width: 640px)').matches;
+      map.fitBounds(
+        [
+          [target.origin.latitude, target.origin.longitude],
+          [target.latitude, target.longitude],
+        ],
+        {
+          paddingTopLeft: mobile ? [24, 185] : [48, 48],
+          paddingBottomRight: mobile ? [24, 245] : [48, 48],
+          maxZoom: 14,
+          animate: true,
+        }
+      );
+      return;
+    }
     map.flyTo([target.latitude, target.longitude], target.zoom ?? 15, {
       duration: 0.8,
     });
@@ -67,25 +84,36 @@ function FlyToController({ target }: { target: FlyToTarget | null }) {
  * recentre bien la carte mais ne montre aucun retour visuel immédiat une
  * fois arrivé, ce qui peut donner l'impression que rien ne s'est passé.
  */
-function useOpenSelectedPopup(
-  selectedFijId: string | null,
-  markerRefs: MutableRefObject<Record<string, L.Marker | null>>
-) {
+function SelectedPopupController({
+  selectedFijId,
+  markerRefs,
+}: {
+  selectedFijId: string | null;
+  markerRefs: MutableRefObject<Record<string, L.Marker | null>>;
+}) {
+  const map = useMap();
   useEffect(() => {
     if (!selectedFijId) return;
-    const marker = markerRefs.current[selectedFijId];
-    if (!marker) return;
-    const timeout = window.setTimeout(() => {
-      marker.openPopup();
-    }, 350);
-    return () => window.clearTimeout(timeout);
-  }, [selectedFijId, markerRefs]);
+    let timeout: number;
+    const open = () => {
+      map.off('moveend', open);
+      window.clearTimeout(timeout);
+      markerRefs.current[selectedFijId]?.openPopup();
+    };
+    map.on('moveend', open);
+    timeout = window.setTimeout(open, 900);
+    return () => {
+      map.off('moveend', open);
+      window.clearTimeout(timeout);
+    };
+  }, [selectedFijId, markerRefs, map]);
+  return null;
 }
 
 type RouteMode = 'walking' | 'driving';
 
 /**
- * Trace les deux trajets vers la FIJ la plus proche, façon Google Maps :
+ * Trace les deux trajets vers la FIJ ciblée, façon Google Maps :
  * celui actuellement mis en avant en trait plein orange, l'autre en gris —
  * cliquer sur l'un ou l'autre bascule lequel est mis en avant. À pied est
  * actif par défaut (voir `useState` ci-dessous), mais rien n'empêche de
@@ -94,13 +122,13 @@ type RouteMode = 'walking' | 'driving';
  */
 function RouteLayer({
   referencePoint,
-  nearestFij,
+  targetFij,
   walkingRoute,
   drivingRoute,
   isRoutingPath,
 }: {
   referencePoint: ReferencePoint;
-  nearestFij: Fij;
+  targetFij: Fij;
   walkingRoute: RouteOption | null;
   drivingRoute: RouteOption | null;
   isRoutingPath: boolean;
@@ -109,7 +137,7 @@ function RouteLayer({
 
   const straightLine: [number, number][] = [
     [referencePoint.latitude, referencePoint.longitude],
-    [nearestFij.latitude, nearestFij.longitude],
+    [targetFij.latitude, targetFij.longitude],
   ];
 
   const walkingElement = walkingRoute ? (
@@ -174,14 +202,13 @@ export default function LeafletMap({
   onSelectFij,
   onViewFullFij,
   referencePoint,
-  nearestFijId,
+  routeTargetFijId,
   walkingRoute,
   drivingRoute,
   isRoutingPath,
   flyToTarget,
 }: LeafletMapProps) {
   const markerRefs = useRef<Record<string, L.Marker | null>>({});
-  useOpenSelectedPopup(selectedFijId, markerRefs);
 
   const clusterIconCreate = useMemo(
     () => (cluster: { getChildCount: () => number }) => {
@@ -195,7 +222,15 @@ export default function LeafletMap({
     []
   );
 
-  const nearestFij = nearestFijId ? fijList.find((fij) => fij.id === nearestFijId) ?? null : null;
+  const routeTargetFij = routeTargetFijId
+    ? fijList.find((fij) => fij.id === routeTargetFijId) ?? null
+    : null;
+  const selectedFij = selectedFijId
+    ? fijList.find((fij) => fij.id === selectedFijId) ?? null
+    : null;
+  const mobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches;
+  const popupPaddingTopLeft: [number, number] = mobile ? [16, 190] : [24, 24];
+  const popupPaddingBottomRight: [number, number] = mobile ? [16, 245] : [24, 24];
 
   return (
     <MapContainer
@@ -211,6 +246,7 @@ export default function LeafletMap({
 
       <ZoomControl position="bottomright" />
       <FlyToController target={flyToTarget} />
+      <SelectedPopupController selectedFijId={selectedFijId} markerRefs={markerRefs} />
 
       <MarkerClusterGroup
         chunkedLoading
@@ -218,22 +254,37 @@ export default function LeafletMap({
         maxClusterRadius={55}
         spiderfyOnMaxZoom
       >
-        {fijList.map((fij) => (
+        {fijList.filter((fij) => fij.id !== selectedFijId).map((fij) => (
           <Marker
             key={fij.id}
             position={[fij.latitude, fij.longitude]}
-            icon={getFijIcon(fij.category, fij.id === selectedFijId)}
+            icon={getFijIcon(fij.category)}
             eventHandlers={{ click: () => onSelectFij(fij) }}
             ref={(ref) => {
               markerRefs.current[fij.id] = ref;
             }}
           >
-            <Popup>
+            <Popup autoPanPaddingTopLeft={popupPaddingTopLeft} autoPanPaddingBottomRight={popupPaddingBottomRight}>
               <FIJDetails fij={fij} onViewFullPage={onViewFullFij} />
             </Popup>
           </Marker>
         ))}
       </MarkerClusterGroup>
+
+      {selectedFij && (
+        <Marker
+          key={`selected-${selectedFij.id}`}
+          position={[selectedFij.latitude, selectedFij.longitude]}
+          icon={getFijIcon(selectedFij.category, true)}
+          eventHandlers={{ click: () => onSelectFij(selectedFij) }}
+          ref={(ref) => { markerRefs.current[selectedFij.id] = ref; }}
+          zIndexOffset={1000}
+        >
+          <Popup autoPanPaddingTopLeft={popupPaddingTopLeft} autoPanPaddingBottomRight={popupPaddingBottomRight}>
+            <FIJDetails fij={selectedFij} onViewFullPage={onViewFullFij} />
+          </Popup>
+        </Marker>
+      )}
 
       {referencePoint && (
         <Marker
@@ -244,14 +295,11 @@ export default function LeafletMap({
         />
       )}
 
-      {referencePoint && nearestFij && (
+      {referencePoint && routeTargetFij && (
         <RouteLayer
-          // Remonte l'état "tracé actif" à pied par défaut à chaque nouvelle
-          // FIJ ciblée (nouvelle recherche) plutôt que de garder le choix
-          // "voiture" d'une recherche précédente.
-          key={nearestFij.id}
+          key={`${referencePoint.latitude}:${referencePoint.longitude}:${routeTargetFij.id}`}
           referencePoint={referencePoint}
-          nearestFij={nearestFij}
+          targetFij={routeTargetFij}
           walkingRoute={walkingRoute}
           drivingRoute={drivingRoute}
           isRoutingPath={isRoutingPath}

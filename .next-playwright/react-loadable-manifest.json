@@ -1,9 +1,9 @@
 {
-  "components\\fij\\FIJForm.tsx -> ./FijLocationPicker": {
-    "id": "components\\fij\\FIJForm.tsx -> ./FijLocationPicker",
+  "components\\map\\MapView.tsx -> ./LeafletMap": {
+    "id": "components\\map\\MapView.tsx -> ./LeafletMap",
     "files": [
-      "static/css/_app-pages-browser_src_components_fij_FijLocationPicker_tsx.css",
-      "static/chunks/_app-pages-browser_src_components_fij_FijLocationPicker_tsx.js"
+      "static/css/_app-pages-browser_src_components_map_LeafletMap_tsx.css",
+      "static/chunks/_app-pages-browser_src_components_map_LeafletMap_tsx.js"
     ]
   }
 }

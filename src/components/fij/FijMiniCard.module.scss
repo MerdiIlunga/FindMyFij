@@ -61,6 +61,19 @@
   color: var(--color-text-muted);
 }
 
+.status {
+  display: inline-block;
+  margin-top: 7px;
+  padding: 3px 8px;
+  border-radius: v.$radius-pill;
+  font-size: 11px;
+  font-weight: 700;
+}
+.open { color: #087e4b; background: #e8fbf1; }
+.closed { color: #d91d45; background: #fff0f3; }
+:global([data-theme='dark']) .open { color: #93e8b8; background: #173c31; }
+:global([data-theme='dark']) .closed { color: #ff9caf; background: #482631; }
+
 .actions {
   display: flex;
   gap: v.$space-2;
@@ -97,6 +110,7 @@
     background: v.$color-orange-600;
   }
 }
+.primary:disabled { background: var(--color-border); color: var(--color-text-muted); cursor: not-allowed; }
 
 .secondary {
   background: var(--color-surface);

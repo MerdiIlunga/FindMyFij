@@ -94,5 +94,8 @@
     transform: translateY(0);
   }
 }
-.modal { border: 1px solid var(--color-border); padding-top: 28px; }
+.modal { border: 1px solid var(--color-border); padding: 8px 0 0; }
 .closeButton { width: 40px; height: 40px; }
+@include m.mobile {
+  .modal { padding-bottom: calc(v.$space-3 + var(--safe-bottom)); }
+}

@@ -35,19 +35,21 @@ const ROUTING_CANDIDATE_LIMIT = 12;
  * Notre propre route API transforme TOUTE erreur LocationIQ (429 "trop de
  * requêtes" compris) en 502 avant de nous la renvoyer — on ne peut donc pas
  * distinguer un vrai 429 d'un 502, et on ré-essaie sur n'importe quel échec,
- * pas seulement 429. Backoff croissant (450ms puis 900ms), 2 tentatives max.
+ * pas seulement 429. Backoff croissant (450ms puis 900ms), 3 tentatives max.
  */
-async function fetchRouting<T>(body: unknown, attempt = 0): Promise<T | null> {
+async function fetchRouting<T>(body: unknown, attempt = 0, signal?: AbortSignal): Promise<T | null> {
+  if (signal?.aborted) return null;
   try {
     const response = await fetch('/api/routing', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      signal,
     });
     if (!response.ok) {
       if (attempt < 2) {
         await new Promise((resolve) => setTimeout(resolve, 450 * (attempt + 1)));
-        return fetchRouting<T>(body, attempt + 1);
+        return fetchRouting<T>(body, attempt + 1, signal);
       }
       return null;
     }
@@ -74,10 +76,14 @@ export function MapExplorer({ initialFij }: MapExplorerProps) {
   // uniquement (la navigation réelle en voiture reste déléguée à Google
   // Maps via le bouton "Voir l'itinéraire"). ---
   const [walkingDistances, setWalkingDistances] = useState<Map<string, number> | null>(null);
-  const [walkingRoute, setWalkingRoute] = useState<RouteOption | null>(null);
-  const [drivingRoute, setDrivingRoute] = useState<RouteOption | null>(null);
+  const [matrixReadyKey, setMatrixReadyKey] = useState<string | null>(null);
+  const [routeState, setRouteState] = useState<{
+    key: string | null;
+    walking: RouteOption | null;
+    driving: RouteOption | null;
+    isLoading: boolean;
+  }>({ key: null, walking: null, driving: null, isLoading: false });
   const [isRoutingDistances, setIsRoutingDistances] = useState(false);
-  const [isRoutingPath, setIsRoutingPath] = useState(false);
 
   const cities = useMemo(
     () => Array.from(new Set(allFij.map((fij) => fij.city))).sort((a, b) => a.localeCompare(b)),
@@ -98,18 +104,23 @@ export function MapExplorer({ initialFij }: MapExplorerProps) {
     () => (referencePoint ? sortFijByDistance(filteredFij, referencePoint) : []),
     [filteredFij, referencePoint]
   );
+  const matrixKey = referencePoint
+    ? `${referencePoint.latitude},${referencePoint.longitude}:${filteredFij.map((fij) => fij.id).join(',')}`
+    : null;
 
   useEffect(() => {
     if (!referencePoint || filteredFij.length === 0) {
       setWalkingDistances(null);
-      setWalkingRoute(null);
-      setDrivingRoute(null);
+      setMatrixReadyKey(null);
+      setIsRoutingDistances(false);
       return;
     }
 
     let cancelled = false;
+    const controller = new AbortController();
+    setWalkingDistances(null);
+    setMatrixReadyKey(null);
     setIsRoutingDistances(true);
-    setIsRoutingPath(true);
 
     (async () => {
       const candidates = sortFijByDistance(filteredFij, referencePoint).slice(
@@ -126,7 +137,7 @@ export function MapExplorer({ initialFij }: MapExplorerProps) {
           latitude: fij.latitude,
           longitude: fij.longitude,
         })),
-      });
+      }, 0, controller.signal);
 
       if (cancelled) return;
 
@@ -136,61 +147,15 @@ export function MapExplorer({ initialFij }: MapExplorerProps) {
         if (typeof distance === 'number') distanceMap.set(fij.id, distance);
       });
       setWalkingDistances(distanceMap.size > 0 ? distanceMap : null);
+      setMatrixReadyKey(matrixKey);
       setIsRoutingDistances(false);
-
-      const confirmedNearest = candidates
-        .map((fij) => ({ ...fij, distanceMeters: distanceMap.get(fij.id) ?? fij.distanceMeters }))
-        .sort((a, b) => a.distanceMeters - b.distanceMeters)[0];
-
-      if (!confirmedNearest) {
-        if (!cancelled) {
-          setWalkingRoute(null);
-          setDrivingRoute(null);
-          setIsRoutingPath(false);
-        }
-        return;
-      }
-
-      // 2) Trajet à pied détaillé vers cette FIJ (pour le tracé sur la carte).
-      // Petite pause : l'offre gratuite LocationIQ limite le débit à
-      // quelques requêtes/seconde.
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      if (cancelled) return;
-
-      const walkingData = await fetchRouting<{ routes?: RouteOption[] }>({
-        profile: 'walking',
-        origin: { latitude: referencePoint.latitude, longitude: referencePoint.longitude },
-        destination: {
-          latitude: confirmedNearest.latitude,
-          longitude: confirmedNearest.longitude,
-        },
-      });
-      if (!cancelled) {
-        setWalkingRoute(walkingData?.routes?.[0] ?? null);
-        setIsRoutingPath(false);
-      }
-
-      // 3) Trajet en voiture vers la même FIJ, à titre indicatif.
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      if (cancelled) return;
-
-      const drivingData = await fetchRouting<{ routes?: RouteOption[] }>({
-        profile: 'driving',
-        origin: { latitude: referencePoint.latitude, longitude: referencePoint.longitude },
-        destination: {
-          latitude: confirmedNearest.latitude,
-          longitude: confirmedNearest.longitude,
-        },
-      });
-      if (!cancelled) {
-        setDrivingRoute(drivingData?.routes?.[0] ?? null);
-      }
     })();
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [referencePoint, filteredFij]);
+  }, [referencePoint, filteredFij, matrixKey]);
 
   const nearbyFij = useMemo(() => {
     if (!referencePoint) return [];
@@ -211,6 +176,62 @@ export function MapExplorer({ initialFij }: MapExplorerProps) {
     [allFij, selectedFijId]
   );
 
+  // La sélection prend la priorité sur la FIJ la plus proche pour le tracé.
+  const routeTargetFij = referencePoint
+    ? selectedFij && filteredFij.some((fij) => fij.id === selectedFij.id)
+      ? selectedFij
+      : matrixReadyKey === matrixKey ? nearestFij : null
+    : null;
+  const originLatitude = referencePoint?.latitude;
+  const originLongitude = referencePoint?.longitude;
+  const targetLatitude = routeTargetFij?.latitude;
+  const targetLongitude = routeTargetFij?.longitude;
+  const routeKey = referencePoint && routeTargetFij
+    ? `${originLatitude},${originLongitude}:${routeTargetFij.id}`
+    : null;
+
+  useEffect(() => {
+    if (!routeKey || originLatitude === undefined || originLongitude === undefined || targetLatitude === undefined || targetLongitude === undefined) {
+      setRouteState({ key: null, walking: null, driving: null, isLoading: false });
+      return;
+    }
+
+    const controller = new AbortController();
+    let cancelled = false;
+    setRouteState({ key: routeKey, walking: null, driving: null, isLoading: true });
+
+    (async () => {
+      const origin = { latitude: originLatitude, longitude: originLongitude };
+      const destination = { latitude: targetLatitude, longitude: targetLongitude };
+      const walkingData = await fetchRouting<{ routes?: RouteOption[] }>({
+        profile: 'walking', origin, destination,
+      }, 0, controller.signal);
+      if (cancelled) return;
+      setRouteState((previous) => previous.key === routeKey
+        ? { ...previous, walking: walkingData?.routes?.[0] ?? null, isLoading: false }
+        : previous);
+
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      if (cancelled) return;
+      const drivingData = await fetchRouting<{ routes?: RouteOption[] }>({
+        profile: 'driving', origin, destination,
+      }, 0, controller.signal);
+      if (cancelled) return;
+      setRouteState((previous) => previous.key === routeKey
+        ? { ...previous, driving: drivingData?.routes?.[0] ?? null }
+        : previous);
+    })();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [routeKey, originLatitude, originLongitude, targetLatitude, targetLongitude]);
+
+  const walkingRoute = routeState.key === routeKey ? routeState.walking : null;
+  const drivingRoute = routeState.key === routeKey ? routeState.driving : null;
+  const isRoutingPath = Boolean(routeKey && (routeState.key !== routeKey || routeState.isLoading));
+
   const selectedDistanceMeters = useMemo(() => {
     if (!selectedFij) return undefined;
     return nearbyFij.find((fij) => fij.id === selectedFij.id)?.distanceMeters;
@@ -220,11 +241,14 @@ export function MapExplorer({ initialFij }: MapExplorerProps) {
     setSheetSnapRequest((previous) => ({ snap, requestId: (previous?.requestId ?? 0) + 1 }));
   }
 
-  function flyTo(latitude: number, longitude: number, zoom = 15) {
+  function flyTo(latitude: number, longitude: number, zoom = 15, showRoute = false) {
     setFlyToTarget((previous) => ({
       latitude,
       longitude,
       zoom,
+      origin: showRoute && referencePoint
+        ? { latitude: referencePoint.latitude, longitude: referencePoint.longitude }
+        : undefined,
       requestId: (previous?.requestId ?? 0) + 1,
     }));
   }
@@ -238,7 +262,7 @@ export function MapExplorer({ initialFij }: MapExplorerProps) {
     });
     setActiveCity((previous) => (previous === 'all' || previous === fij.city ? previous : 'all'));
     setSelectedFijId(fij.id);
-    flyTo(fij.latitude, fij.longitude);
+    flyTo(fij.latitude, fij.longitude, 15, true);
     requestSheetSnap('peek');
   }
 
@@ -252,7 +276,7 @@ export function MapExplorer({ initialFij }: MapExplorerProps) {
   function handleViewFullFij(fij: Fij) {
     setSelectedFijId(fij.id);
     setDetailFij(fij);
-    flyTo(fij.latitude, fij.longitude);
+    flyTo(fij.latitude, fij.longitude, 15, true);
   }
 
   function handleDeselect() {
@@ -366,7 +390,7 @@ export function MapExplorer({ initialFij }: MapExplorerProps) {
             onSelectFij={handleSelectFij}
             onViewFullFij={handleViewFullFij}
             referencePoint={referencePoint}
-            nearestFijId={nearestFij?.id ?? null}
+            routeTargetFijId={routeTargetFij?.id ?? null}
             walkingRoute={walkingRoute}
             drivingRoute={drivingRoute}
             isRoutingPath={isRoutingPath}

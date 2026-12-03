@@ -7,31 +7,35 @@ interface FIJDetailsProps {
   fij: Fij;
   /** Callback optionnel, ex: "Voir le FIJ" -> ouvrir une fiche complète ailleurs. */
   onViewFullPage?: (fij: Fij) => void;
+  titleId?: string;
 }
 
 /**
  * Fiche d'information d'une FIJ, utilisée dans le popup de la carte et dans
  * le panneau latéral lorsqu'un élément de la liste est sélectionné.
  */
-export function FIJDetails({ fij, onViewFullPage }: FIJDetailsProps) {
+export function FIJDetails({ fij, onViewFullPage, titleId }: FIJDetailsProps) {
   const directionsUrl = buildGoogleMapsDirectionsUrl(fij);
+  const isClosed = fij.status === 'closed';
 
   return (
     <div className={styles.details}>
-      <span
-        className={styles.categoryTag}
-        style={{ background: CATEGORY_COLORS[fij.category] }}
-      >
-        <span className={styles.categoryTagDot} aria-hidden />
-        {fij.category}
-      </span>
-      <h3 className={styles.name}>{fij.name}</h3>
-      {fij.status === 'closed' && <><span className={styles.closedBadge}>Fermé</span>{fij.statusNote && <p className={styles.statusNote}>{fij.statusNote}</p>}</>}
+      <div className={styles.badges}>
+        <span className={styles.categoryTag} style={{ backgroundColor: CATEGORY_COLORS[fij.category] }}>
+          <span className={styles.categoryTagDot} aria-hidden="true" />
+          {fij.category}
+        </span>
+        <span className={`${styles.statusBadge} ${isClosed ? styles.statusClosed : styles.statusOpen}`}>
+          <span className={styles.statusDot} aria-hidden="true" />
+          {isClosed ? 'Fermée' : 'Ouvert'}
+        </span>
+      </div>
+      <h3 id={titleId} className={styles.name}>{fij.name}</h3>
       <p className={styles.address}>
         <svg
           className={styles.pinIcon}
-          width="14"
-          height="14"
+          width="20"
+          height="20"
           viewBox="0 0 24 24"
           fill="none"
           aria-hidden
@@ -52,20 +56,28 @@ export function FIJDetails({ fij, onViewFullPage }: FIJDetailsProps) {
           {fij.country}
         </span>
       </p>
+      {isClosed && fij.statusNote && <p className={styles.statusNote}>{fij.statusNote}</p>}
       {fij.phone && (
         <a className={styles.phone} href={`tel:${fij.phone.replace(/[^+\d]/g, '')}`}>
-          ☎ {fij.phone}
+          {fij.phone}
         </a>
       )}
       <div className={styles.actions}>
-        <a
-          className={styles.buttonPrimary}
-          href={directionsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Voir l&apos;itinéraire
-        </a>
+        {isClosed ? (
+          <button type="button" className={styles.buttonPrimary} disabled>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="m21 3-7.5 18-3.4-7.1L3 10.5 21 3Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+            </svg>
+            Voir l&apos;itinéraire
+          </button>
+        ) : (
+          <a className={styles.buttonPrimary} href={directionsUrl} target="_blank" rel="noopener noreferrer">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="m21 3-7.5 18-3.4-7.1L3 10.5 21 3Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+            </svg>
+            Voir l&apos;itinéraire
+          </a>
+        )}
         {onViewFullPage && (
           <button
             type="button"
@@ -73,6 +85,9 @@ export function FIJDetails({ fij, onViewFullPage }: FIJDetailsProps) {
             onClick={() => onViewFullPage(fij)}
           >
             Voir la FIJ
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M7 17 17 7M8 7h9v9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </button>
         )}
       </div>

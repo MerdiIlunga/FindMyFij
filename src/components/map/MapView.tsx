@@ -23,7 +23,7 @@ interface MapViewProps {
   onSelectFij: (fij: Fij) => void;
   onViewFullFij?: (fij: Fij) => void;
   referencePoint: ReferencePoint | null;
-  nearestFijId: string | null;
+  routeTargetFijId: string | null;
   /** Trajet à pied réel (prioritaire) — `null` tant qu'il n'est pas encore
    * disponible, auquel cas LeafletMap affiche une ligne droite de repli. */
   walkingRoute: RouteOption | null;
